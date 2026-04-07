@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票智能筛选与实时监控</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); min-height: 100vh; color: #e0e0e0; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: rgba(255,255,255,0.05); padding: 6px; border-radius: 12px; }
+        .tab { padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: 500; transition: all 0.3s; border: none; background: transparent; color: #888; font-size: 15px; }
+        .tab.active { background: linear-gradient(90deg, #00d4ff, #7b2cbf); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        header { background: rgba(255,255,255,0.05); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+        h1 { font-size: 28px; font-weight: 600; background: linear-gradient(90deg, #00d4ff, #7b2cbf); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 16px; }
+        .header-info { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
+        .market-card { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 16px 24px; min-width: 150px; }
+        .market-card .label { font-size: 12px; color: #888; margin-bottom: 4px; }
+        .market-card .value { font-size: 20px; font-weight: 600; }
+        .market-card .value.up { color: #ff4757; }
+        .market-card .value.down { color: #2ed573; }
+        .market-status { padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: 500; }
+        .status-excellent { background: rgba(46,213,115,0.2); color: #2ed573; }
+        .status-good { background: rgba(0,212,255,0.2); color: #00d4ff; }
+        .status-neutral { background: rgba(255,165,2,0.2); color: #ffa502; }
+        .status-bad { background: rgba(255,71,87,0.2); color: #ff4757; }
+        .btn { background: linear-gradient(90deg, #00d4ff, #7b2cbf); border: none; color: white; padding: 12px 32px; border-radius: 8px; font-size: 16px; font-weight: 500; cursor: pointer; transition: transform 0.2s; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,212,255,0.3); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-success { background: linear-gradient(90deg, #2ed573, #1abc9c); }
+        .btn-danger { background: linear-gradient(90deg, #ff4757, #e74c3c); }
+        .tips { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; font-size: 14px; }
+        .tips .title { color: #00d4ff; font-weight: 500; margin-bottom: 8px; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 20px; text-align: center; }
+        .stat-card .num { font-size: 32px; font-weight: 700; background: linear-gradient(90deg, #00d4ff, #7b2cbf); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .stat-card .label { color: #888; font-size: 13px; margin-top: 4px; }
+        .monitor-panel { background: rgba(255,255,255,0.05); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+        .monitor-status { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+        .status-indicator { width: 12px; height: 12px; border-radius: 50%; background: #888; }
+        .status-indicator.running { background: #2ed573; animation: pulse 1.5s infinite; }
+        .status-indicator.stopped { background: #ff4757; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .monitor-stocks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+        .stock-tag { background: rgba(0,212,255,0.15); color: #00d4ff; padding: 8px 16px; border-radius: 20px; font-size: 14px; }
+        .stock-tag-monitored { background: rgba(46,213,115,0.2); border: 1px solid rgba(46,213,115,0.5); }
+        .stock-list { background: rgba(255,255,255,0.05); border-radius: 16px; overflow: hidden; }
+        .stock-item { display: grid; grid-template-columns: 50px 90px 100px 1fr 80px 100px 80px; gap: 16px; padding: 16px 20px; border-bottom: 1px solid rgba(255,255,255,0.05); align-items: center; cursor: pointer; transition: background 0.2s; }
+        .stock-item:hover { background: rgba(255,255,255,0.08); }
+        .stock-item.header { background: rgba(255,255,255,0.1); font-weight: 500; color: #888; font-size: 13px; cursor: default; }
+        .stock-item.header:hover { background: rgba(255,255,255,0.1); }
+        .code { font-weight: 600; color: #00d4ff; }
+        .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pct { font-weight: 600; padding: 4px 12px; border-radius: 4px; text-align: center; }
+        .pct.up { color: #ff4757; background: rgba(255,71,87,0.15); }
+        .pct.down { color: #2ed573; background: rgba(46,213,115,0.15); }
+        .score-bar { flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+        .score-fill { height: 100%; background: linear-gradient(90deg, #00d4ff, #7b2cbf); border-radius: 3px; }
+        .conditions { display: flex; flex-wrap: wrap; gap: 6px; }
+        .condition-tag { padding: 3px 10px; border-radius: 12px; font-size: 12px; background: rgba(0,212,255,0.15); color: #00d4ff; }
+        .checkbox-wrapper { display: flex; justify-content: center; }
+        .checkbox { width: 20px; height: 20px; border: 2px solid #888; border-radius: 4px; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+        .checkbox.checked { background: #2ed573; border-color: #2ed573; }
+        .checkbox.checked::after { content: '✓'; color: white; font-size: 14px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal.show { display: flex; }
+        .modal-content { background: #1a1a2e; border-radius: 16px; width: 90%; max-width: 900px; max-height: 90vh; overflow-y: auto; padding: 24px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .modal-title { font-size: 24px; font-weight: 600; }
+        .modal-close { background: none; border: none; color: #888; font-size: 28px; cursor: pointer; }
+        .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .detail-item { background: rgba(255,255,255,0.05); padding: 16px; border-radius: 12px; }
+        .detail-item .label { color: #888; font-size: 12px; margin-bottom: 4px; }
+        .detail-item .value { font-size: 20px; font-weight: 600; }
+        .indicator-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .indicator-item { background: rgba(255,255,255,0.05); padding: 12px; border-radius: 8px; text-align: center; }
+        .indicator-item .label { color: #888; font-size: 11px; margin-bottom: 4px; }
+        .indicator-item .value { font-size: 16px; font-weight: 600; }
+        .risk-card { background: rgba(255,71,87,0.1); border: 1px solid rgba(255,71,87,0.3); border-radius: 12px; padding: 20px; margin-top: 20px; }
+        .risk-card h3 { color: #ff4757; margin-bottom: 12px; }
+        .risk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .risk-item { text-align: center; }
+        .risk-item .label { color: #888; font-size: 12px; margin-bottom: 4px; }
+        .risk-item .value { font-size: 18px; font-weight: 600; color: #ff4757; }
+        .action-advice { background: linear-gradient(90deg, rgba(0,212,255,0.1), rgba(123,44,191,0.1)); border-radius: 12px; padding: 20px; margin-top: 20px; }
+        .action-advice h3 { color: #00d4ff; margin-bottom: 12px; }
+        .monitor-mode-banner { background: linear-gradient(90deg, rgba(46,213,115,0.2), rgba(26,188,156,0.2)); border: 1px solid rgba(46,213,115,0.5); border-radius: 12px; padding: 16px 24px; margin-bottom: 20px; display: none; }
+        .monitor-mode-banner.show { display: block; }
+        .monitor-mode-banner h3 { color: #2ed573; margin-bottom: 8px; }
+        .loading { text-align: center; padding: 60px 20px; color: #888; }
+        .spinner { width: 40px; height: 40px; border: 3px solid rgba(0,212,255,0.2); border-top-color: #00d4ff; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 16px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 1024px) { .stock-item { grid-template-columns: 50px 80px 1fr 80px; } }
+        @media (max-width: 768px) { .header-info { flex-direction: column; align-items: flex-start; } .stock-item { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('filter')">📊 股票筛选</button>
+            <button class="tab" onclick="switchTab('monitor')">👁️ 实时监控</button>
+        </div>
+        
+        <div id="tab-filter" class="tab-content active">
+            <header>
+                <h1>📈 股票智能筛选与实时监控</h1>
+                <div class="header-info">
+                    <div class="market-card"><div class="label">上证指数</div><div class="value" id="sh-value">-</div></div>
+                    <div class="market-card"><div class="label">创业板</div><div class="value" id="cy-value">-</div></div>
+                    <div class="market-status" id="market-status">市场情绪</div>
+                    <button class="btn" onclick="runFilter()" id="filter-btn">🔍 开始筛选</button>
+                </div>
+            </header>
+            
+            <div class="monitor-mode-banner" id="monitor-banner">
+                <h3>👁️ 监控模式已开启</h3>
+                <p>已选中 <span id="monitor-count">0</span> 只股票进行实时监控，满足买入条件时将自动推送微信提醒</p>
+            </div>
+            
+            <div class="tips">
+                <div class="title">💡 操作提示</div>
+                <span>🟢 买入时机: 10:00后回踩确认买入</span>
+                <span>🔴 止损纪律: 亏损5%无条件止损</span>
+                <span>🟡 止盈策略: 盈利8%以上分批止盈</span>
+            </div>
+            
+            <div class="stats">
+                <div class="stat-card"><div class="num" id="total-count">0</div><div class="label">筛选结果</div></div>
+                <div class="stat-card"><div class="num" id="cond6-count">0</div><div class="label">强信号(6条件+)</div></div>
+                <div class="stat-card"><div class="num" id="avg-score">0</div><div class="label">平均评分</div></div>
+                <div class="stat-card"><div class="num" id="selected-count">0</div><div class="label">已选监控</div></div>
+            </div>
+            
+            <div style="margin-bottom: 16px; display: flex; gap: 12px;">
+                <button class="btn btn-success" onclick="selectAll()">全选</button>
+                <button class="btn" onclick="clearSelection()">清除</button>
+                <button class="btn btn-success" onclick="startMonitoring()" id="start-monitor-btn" disabled>👁️ 开始监控</button>
+            </div>
+            
+            <div class="stock-list">
+                <div class="stock-item header">
+                    <div>选择</div><div>代码</div><div>名称</div><div>评分</div><div>涨跌幅</div><div>条件</div><div>操作</div>
+                </div>
+                <div class="loading" id="loading"><div class="spinner"></div><div>点击"开始筛选"获取股票列表</div></div>
+            </div>
+        </div>
+        
+        <div id="tab-monitor" class="tab-content">
+            <div class="monitor-panel">
+                <h2>👁️ 实时监控面板</h2>
+                <div class="monitor-status">
+                    <div class="status-indicator" id="monitor-indicator"></div>
+                    <span id="monitor-status-text">未启动</span>
+                </div>
+                <div style="display: flex; gap: 16px;">
+                    <button class="btn btn-success" onclick="startMonitoring()" id="monitor-start-btn">▶️ 启动监控</button>
+                    <button class="btn btn-danger" onclick="stopMonitoring()" id="monitor-stop-btn" disabled>⏹️ 停止</button>
+                    <button class="btn" onclick="refreshRealtime()" id="refresh-btn">🔄 刷新数据</button>
+                </div>
+                <div style="margin-top: 20px;">
+                    <h3>已选监控股票:</h3>
+                    <div class="monitor-stocks" id="monitor-stocks-list"><span style="color: #888;">暂无选中股票</span></div>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat-card"><div class="num" id="monitor-stock-count">0</div><div class="label">监控股票数</div></div>
+                <div class="stat-card"><div class="num" id="monitor-alerts-count">0</div><div class="label">今日提醒</div></div>
+                <div class="stat-card"><div class="num" id="monitor-last-check">-</div><div class="label">最后检查</div></div>
+                <div class="stat-card"><div class="num" id="monitor-period">-</div><div class="label">当前时段</div></div>
+            </div>
+
+            <!-- 实时行情列表 -->
+            <div style="background:rgba(255,255,255,0.05);border-radius:16px;overflow:hidden;margin-top:8px;">
+                <div style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.08);">
+                    <h3 style="margin:0;color:#00d4ff;">📊 实时行情</h3>
+                    <span style="color:#888;font-size:13px;" id="realtime-update-time">-</span>
+                </div>
+                <div id="realtime-list">
+                    <div style="text-align:center;padding:40px;color:#888;">暂无监控数据，请先启动监控</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="modal-title">股票详情</div>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+    
+    <script>
+        let stocksData = [];
+        let selectedStocks = new Set();
+        
+        window.onload = function() {
+            loadMarket();
+            loadMonitorStatus();
+            setInterval(loadMarket, 60000);
+            setInterval(loadMonitorStatus, 30000);
+            setInterval(refreshRealtime, 60000); // 每分钟刷新实时数据
+        };
+        
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            if (tab === 'filter') {
+                document.querySelector('.tab:nth-child(1)').classList.add('active');
+                document.getElementById('tab-filter').classList.add('active');
+            } else {
+                document.querySelector('.tab:nth-child(2)').classList.add('active');
+                document.getElementById('tab-monitor').classList.add('active');
+            }
+        }
+        
+        async function loadMarket() {
+            try {
+                const resp = await fetch('/api/market');
+                const data = await resp.json();
+                const shPct = data.shanghai.pct;
+                const cyPct = data.chinese.pct;
+                document.getElementById('sh-value').textContent = (shPct >= 0 ? '+' : '') + shPct + '%';
+                document.getElementById('sh-value').className = 'value ' + (shPct > 0 ? 'up' : shPct < 0 ? 'down' : '');
+                document.getElementById('cy-value').textContent = (cyPct >= 0 ? '+' : '') + cyPct + '%';
+                document.getElementById('cy-value').className = 'value ' + (cyPct > 0 ? 'up' : cyPct < 0 ? 'down' : '');
+                const statusMap = {'excellent': '🟢极佳', 'good': '🟢良好', 'neutral': '🟡中性', 'bad': '🔴偏弱', 'danger': '🔴危险'};
+                document.getElementById('market-status').textContent = statusMap[data.market_status] || '市场中性';
+                document.getElementById('market-status').className = 'market-status status-' + data.market_status;
+            } catch (e) { console.error(e); }
+        }
+        
+        async function loadMonitorStatus() {
+            try {
+                const resp = await fetch('/api/monitor/status');
+                const data = await resp.json();
+                document.getElementById('monitor-indicator').className = 'status-indicator ' + (data.running ? 'running' : 'stopped');
+                document.getElementById('monitor-status-text').textContent = data.running ? '监控中 - ' + data.stock_count + '只' : '未启动';
+                document.getElementById('monitor-stock-count').textContent = data.stock_count;
+                document.getElementById('monitor-alerts-count').textContent = data.today_alerts_count;
+                document.getElementById('monitor-last-check').textContent = data.last_check || '-';
+                document.getElementById('monitor-period').textContent = data.period || '-';
+                selectedStocks = new Set((data.stocks || []).map(s => s.code));
+                document.getElementById('selected-count').textContent = selectedStocks.size;
+                document.getElementById('monitor-count').textContent = selectedStocks.size;
+                document.getElementById('start-monitor-btn').disabled = selectedStocks.size === 0;
+                const list = document.getElementById('monitor-stocks-list');
+                list.innerHTML = data.stocks && data.stocks.length ? data.stocks.map(s => `<span class="stock-tag stock-tag-monitored">${s.code}</span>`).join('') : '<span style="color:#888">暂无</span>';
+                document.querySelectorAll('.checkbox').forEach(cb => cb.classList.toggle('checked', selectedStocks.has(cb.dataset.code)));
+            } catch (e) { console.error(e); }
+        }
+        
+        async function runFilter() {
+            const btn = document.getElementById('filter-btn');
+            const loading = document.getElementById('loading');
+            btn.disabled = true; btn.textContent = '⏳ 筛选中...';
+            loading.style.display = 'block';
+            loading.innerHTML = '<div class="spinner"></div><div>正在筛选，请稍候...</div>';
+            document.querySelectorAll('.stock-item:not(.header)').forEach(el => el.remove());
+            try {
+                const resp = await fetch('/api/filter');
+                const data = await resp.json();
+                stocksData = data.results || [];
+                document.getElementById('total-count').textContent = stocksData.length;
+                document.getElementById('cond6-count').textContent = stocksData.filter(s => s.cond_count >= 6).length;
+                document.getElementById('avg-score').textContent = stocksData.length ? Math.round(stocksData.reduce((a,b) => a + b.score, 0) / stocksData.length) : 0;
+                loading.style.display = 'none';
+                if (!stocksData.length) { loading.innerHTML = '<div class="loading">无符合条件股票</div>'; return; }
+                stocksData.forEach(stock => {
+                    const item = document.createElement('div');
+                    item.className = 'stock-item';
+                    item.onclick = e => { if (!e.target.closest('.checkbox-wrapper') && !e.target.closest('.btn')) showDetail(stock); };
+                    const pctClass = stock.pct_chg > 0 ? 'up' : stock.pct_chg < 0 ? 'down' : '';
+                    const pctSign = stock.pct_chg > 0 ? '+' : '';
+                    item.innerHTML = `<div class="checkbox-wrapper"><div class="checkbox ${selectedStocks.has(stock.code) ? 'checked' : ''}" data-code="${stock.code}" onclick="toggleSelection('${stock.code}', event)"></div></div><div class="code">${stock.code}</div><div class="name">${stock.name}</div><div style="display:flex;align-items:center;gap:8px;"><div class="score-bar"><div class="score-fill" style="width:${stock.score}%"></div></div><span style="font-weight:600;color:#00d4ff">${stock.score}</span></div><div class="pct ${pctClass}">${pctSign}${stock.pct_chg}%</div><div class="conditions">${stock.conditions.slice(0,2).map(c => `<span class="condition-tag">${c}</span>`).join('')}</div><button class="btn" style="padding:6px 12px;font-size:13px" onclick="showDetail(stock)">详情</button>`;
+                    document.querySelector('.stock-list').appendChild(item);
+                });
+            } catch (e) { loading.innerHTML = '<div class="loading">筛选失败</div>'; }
+            btn.disabled = false; btn.textContent = '🔍 重新筛选';
+        }
+        
+        function toggleSelection(code, event) {
+            event.stopPropagation();
+            if (selectedStocks.has(code)) selectedStocks.delete(code); else selectedStocks.add(code);
+            document.querySelector(`.checkbox[data-code="${code}"]`).classList.toggle('checked');
+            document.getElementById('selected-count').textContent = selectedStocks.size;
+            document.getElementById('monitor-count').textContent = selectedStocks.size;
+            document.getElementById('start-monitor-btn').disabled = selectedStocks.size === 0;
+            document.getElementById('monitor-banner').className = 'monitor-mode-banner' + (selectedStocks.size > 0 ? ' show' : '');
+        }
+        
+        function selectAll() { stocksData.forEach(s => selectedStocks.add(s.code)); document.querySelectorAll('.checkbox').forEach(cb => cb.classList.add('checked')); updateSelection(); }
+        function clearSelection() { selectedStocks.clear(); document.querySelectorAll('.checkbox').forEach(cb => cb.classList.remove('checked')); updateSelection(); }
+        function updateSelection() { const c = selectedStocks.size; document.getElementById('selected-count').textContent = c; document.getElementById('monitor-count').textContent = c; document.getElementById('start-monitor-btn').disabled = c === 0; document.getElementById('monitor-banner').className = 'monitor-mode-banner' + (c > 0 ? ' show' : ''); }
+        
+        async function startMonitoring() {
+            if (!selectedStocks.size) { alert('请先选择股票'); return; }
+            const stocks = stocksData.filter(s => selectedStocks.has(s.code)).map(s => ({code: s.code, name: s.name}));
+            try {
+                const resp = await fetch('/api/monitor/start', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({stocks})});
+                const data = await resp.json();
+                alert(data.success ? '监控已启动！\n满足条件时自动推送微信' : '启动失败: ' + data.error);
+                loadMonitorStatus();
+                refreshRealtime();
+            } catch (e) { alert('启动失败'); }
+        }
+        
+        async function stopMonitoring() {
+            try { await fetch('/api/monitor/stop', {method: 'POST'}); alert('监控已停止'); loadMonitorStatus(); } catch (e) { alert('停止失败'); }
+        }
+        
+        async function refreshRealtime() {
+            try {
+                const resp = await fetch('/api/monitor/realtime');
+                const data = await resp.json();
+                const list = document.getElementById('realtime-list');
+                document.getElementById('realtime-update-time').textContent = '更新时间: ' + (data.update_time || '-');
+                
+                if (!data.stocks || data.stocks.length === 0) {
+                    list.innerHTML = '<div style="text-align:center;padding:40px;color:#888;">暂无监控数据，请先启动监控</div>';
+                    return;
+                }
+                
+                let html = '<div style="display:grid;grid-template-columns:80px 90px 80px 90px 90px 90px 100px;gap:8px;padding:12px 20px;background:rgba(255,255,255,0.05);font-weight:bold;color:#888;font-size:12px;"><div>代码</div><div>现价</div><div>涨跌幅</div><div>买入价</div><div>卖出价</div><div>止损</div><div>建议</div></div>';
+                
+                data.stocks.forEach(s => {
+                    const pctClass = s.pct_chg > 0 ? '#ff4757' : s.pct_chg < 0 ? '#2ed573' : '#888';
+                    const pctSign = s.pct_chg > 0 ? '+' : '';
+                    html += `<div style="display:grid;grid-template-columns:80px 90px 80px 90px 90px 90px 100px;gap:8px;padding:12px 20px;border-bottom:1px solid rgba(255,255,255,0.05);align-items:center;">
+                        <div style="font-weight:bold;color:#00d4ff;">${s.code.split('.')[0]}</div>
+                        <div style="font-weight:bold;">¥${s.current_price}</div>
+                        <div style="color:${pctClass};font-weight:bold;">${pctSign}${s.pct_chg}%</div>
+                        <div style="color:#00d4ff;font-weight:bold;">¥${s.buy_price}</div>
+                        <div style="color:#2ed573;">¥${s.sell_price}</div>
+                        <div style="color:#ff4757;">¥${s.stop_loss}</div>
+                        <div style="color:${s.advice_color};font-size:12px;">${s.advice}</div>
+                    </div>`;
+                });
+                
+                list.innerHTML = html;
+            } catch (e) { console.error(e); }
+        }
+        
+        function showDetail(stock) {
+            document.getElementById('modal-title').textContent = stock.name + ' (' + stock.code + ')';
+            const pctClass = stock.pct_chg > 0 ? 'up' : stock.pct_chg < 0 ? 'down' : '';
+            const bs = stock.buy_sell || {};
+            const buyColor = bs.buy_condition && bs.buy_condition.includes('低开') ? '#2ed573' : '#ff4757';
+            document.getElementById('modal-body').innerHTML = `
+                <div class="detail-grid">
+                    <div class="detail-item"><div class="label">最新价</div><div class="value">¥${stock.close}</div></div>
+                    <div class="detail-item"><div class="label">昨收价</div><div class="value">¥${bs.prev_close || stock.close}</div></div>
+                    <div class="detail-item"><div class="label">涨跌幅</div><div class="value ${pctClass}">${stock.pct_chg > 0 ? '+' : ''}${stock.pct_chg}%</div></div>
+                    <div class="detail-item"><div class="label">评分</div><div class="value" style="background:linear-gradient(90deg,#00d4ff,#7b2cbf);-webkit-background-clip:text;-webkit-text-fill-color:transparent">${stock.score}分</div></div>
+                    <div class="detail-item"><div class="label">满足条件</div><div class="value">${stock.cond_count}/10</div></div>
+                </div>
+                
+                <div style="background:rgba(46,213,115,0.1);border:1px solid rgba(46,213,115,0.3);border-radius:12px;padding:16px;margin:16px 0;">
+                    <h3 style="color:#2ed573;margin:0 0 12px;">📋 超短线操作建议</h3>
+                    <div style="color:${buyColor};margin-bottom:8px;font-weight:bold;">${bs.buy_condition || '计算中...'}</div>
+                    <div style="color:#888;font-size:13px;margin-bottom:12px;">${bs.buy_advice || ''}</div>
+                    
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                        <div style="background:rgba(0,212,255,0.1);padding:12px;border-radius:8px;text-align:center;">
+                            <div style="color:#888;font-size:12px;">买入价</div>
+                            <div style="color:#00d4ff;font-size:20px;font-weight:bold;">¥${bs.buy_price || '-'}</div>
+                        </div>
+                        <div style="background:rgba(255,71,87,0.1);padding:12px;border-radius:8px;text-align:center;">
+                            <div style="color:#888;font-size:12px;">止损价</div>
+                            <div style="color:#ff4757;font-size:20px;font-weight:bold;">¥${bs.stop_loss || '-'}</div>
+                        </div>
+                        <div style="background:rgba(46,213,115,0.1);padding:12px;border-radius:8px;text-align:center;">
+                            <div style="color:#888;font-size:12px;">止盈目标1</div>
+                            <div style="color:#2ed573;font-size:20px;font-weight:bold;">¥${bs.take_profit_1 || '-'}</div>
+                        </div>
+                        <div style="background:rgba(46,213,115,0.1);padding:12px;border-radius:8px;text-align:center;">
+                            <div style="color:#888;font-size:12px;">止盈目标2</div>
+                            <div style="color:#2ed573;font-size:20px;font-weight:bold;">¥${bs.take_profit_2 || '-'}</div>
+                        </div>
+                    </div>
+                    
+                    <div style="margin-top:12px;padding:10px;background:rgba(255,255,255,0.05);border-radius:8px;font-size:13px;">
+                        <div style="display:flex;justify-content:space-between;">
+                            <span style="color:#888;">预估利润：</span>
+                            <span style="color:#2ed573;font-weight:bold;">${bs.profit_est || 0}%</span>
+                        </div>
+                        <div style="display:flex;justify-content:space-between;margin-top:4px;">
+                            <span style="color:#888;">预估风险：</span>
+                            <span style="color:#ff4757;font-weight:bold;">${bs.risk_est || 0}%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="indicator-grid">
+                    <div class="indicator-item"><div class="label">MA5</div><div class="value">${stock.ma5}</div></div>
+                    <div class="indicator-item"><div class="label">MA10</div><div class="value">${stock.ma10}</div></div>
+                    <div class="indicator-item"><div class="label">MA20</div><div class="value">${stock.ma20}</div></div>
+                    <div class="indicator-item"><div class="label">RSI</div><div class="value">${stock.rsi}</div></div>
+                    <div class="indicator-item"><div class="label">MACD</div><div class="value">${stock.macd}</div></div>
+                    <div class="indicator-item"><div class="label">量比</div><div class="value">${stock.vol_ratio}</div></div>
+                </div>
+                
+                <div class="conditions" style="margin-bottom:20px">
+                    ${stock.conditions.map(c => '<span class="condition-tag">'+c+'</span>').join('')}
+                </div>
+                
+                <div style="background:rgba(0,212,255,0.1);padding:12px;border-radius:8px;font-size:13px;color:#888;text-align:center;">
+                    💡 以上为超短线隔日操作建议，实际以次日开盘情况为准
+                </div>
+            `;
+            document.getElementById('modal').classList.add('show');
+        }
+        
+        function closeModal() { document.getElementById('modal').classList.remove('show'); }
+        document.getElementById('modal').onclick = function(e) { if (e.target === this) closeModal(); };
+        document.onkeydown = e => { if (e.key === 'Escape') closeModal(); };
+    </script>
+</body>
+</html>
